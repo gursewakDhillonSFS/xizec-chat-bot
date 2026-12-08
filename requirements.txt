@@ -1,1 +1,8 @@
 agent-chat-widget @ git+https://github.com/gursewakDhillonSFS/agent-chat-widget.git
+
+# Keep embeddings stack compatible with torch 2.2 CPU wheels on Render
+sentence-transformers>=3.0.0,<5.0.0
+transformers>=4.41.0,<5.0.0
+numpy>=1.26.0,<2.0.0
+bcrypt>=4.0.1,<5.0.0
+cryptography>=42.0.0,<44.0.0

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import threading
 from pathlib import Path
 
 from agent_chat_widget import AgentChatBot, BotConfig, ThemeConfig
@@ -50,24 +51,36 @@ bot = AgentChatBot(
     dotenv_path=ROOT / ".env",
 )
 
-# Local curated docs
-for md_file in sorted(DOCS_DIR.glob("*.md")):
-    text = md_file.read_text(encoding="utf-8")
-    chunks = bot.ingest_text(text, source=md_file.name)
-    print(f"Ingested {md_file.name}: {chunks} chunks")
-
-# Public website pages
-try:
-    url_chunks = bot.ingest_urls(PUBLIC_PAGES)
-    print(f"Ingested {len(PUBLIC_PAGES)} public pages: {url_chunks} chunks")
-except Exception as exc:  # noqa: BLE001 — keep server up even if pages fail
-    print(f"Warning: public page ingest partially failed: {exc}")
-
-# Export ASGI app for uvicorn / Render
+# ASGI app for uvicorn / Render
 app = bot.app
+
+_ingest_lock = threading.Lock()
+_ingest_done = False
+
+
+def ingest_knowledge() -> None:
+    """Load FAQ markdown + public pages into Chroma (safe to call once)."""
+    global _ingest_done
+    with _ingest_lock:
+        if _ingest_done:
+            return
+        for md_file in sorted(DOCS_DIR.glob("*.md")):
+            text = md_file.read_text(encoding="utf-8")
+            chunks = bot.ingest_text(text, source=md_file.name)
+            print(f"Ingested {md_file.name}: {chunks} chunks", flush=True)
+        try:
+            url_chunks = bot.ingest_urls(PUBLIC_PAGES)
+            print(f"Ingested {len(PUBLIC_PAGES)} public pages: {url_chunks} chunks", flush=True)
+        except Exception as exc:  # noqa: BLE001
+            print(f"Warning: public page ingest partially failed: {exc}", flush=True)
+        _ingest_done = True
+        print("Knowledge ingest complete.", flush=True)
+
 
 if __name__ == "__main__":
     host = os.environ.get("HOST", "0.0.0.0")
     port = int(os.environ.get("PORT", "8001"))
-    print(f"Xizec chat API → http://{host}:{port}")
+    # Ingest in background so Render can bind PORT / pass health checks quickly.
+    threading.Thread(target=ingest_knowledge, name="kb-ingest", daemon=True).start()
+    print(f"Xizec chat API → http://{host}:{port}", flush=True)
     bot.serve(host=host, port=port)

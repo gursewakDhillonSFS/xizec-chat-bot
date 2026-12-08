@@ -2,7 +2,7 @@ services:
   - type: web
     name: xizec-chat-bot
     runtime: docker
-    plan: standard
+    plan: free
     region: oregon
     dockerfilePath: ./Dockerfile
     dockerContext: .
