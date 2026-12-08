@@ -1,0 +1,22 @@
+services:
+  - type: web
+    name: xizec-chat-bot
+    runtime: docker
+    plan: standard
+    region: oregon
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    envVars:
+      - key: GROQ_API_KEY
+        sync: false
+      - key: CORS_ORIGINS
+        value: "*,http://localhost:3000,https://xizec-webapp.vercel.app,https://xizec.sunfocussolutions.com"
+      - key: CHROMA_PERSIST_DIR
+        value: /data/chroma
+      - key: HF_HOME
+        value: /data/hf_cache
+      - key: TRANSFORMERS_CACHE
+        value: /data/hf_cache
+      - key: PYTHONUNBUFFERED
+        value: "1"
